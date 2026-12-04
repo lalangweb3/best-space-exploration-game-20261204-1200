@@ -38,6 +38,14 @@ export function createHud() {
       window.clearTimeout(el._t);
       el._t = window.setTimeout(() => { el.style.opacity = '0'; }, 220);
     },
+    // M4: quick black fade on menu → flight → win/fail transitions.
+    fade() {
+      const el = $('fadeOverlay');
+      if (!el) return;
+      el.style.opacity = '1';
+      window.clearTimeout(el._t);
+      el._t = window.setTimeout(() => { el.style.opacity = '0'; }, 320);
+    },
     log(text, kind = '') {
       const mins = Math.floor(performance.now() / 60000);
       const secs = Math.floor((performance.now() / 1000) % 60);

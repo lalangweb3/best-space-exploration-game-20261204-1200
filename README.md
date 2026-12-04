@@ -22,6 +22,8 @@ game"](https://make.fun/c/best-space-exploration-game-20261204-1200) ($175 USDC,
 1. Serve `game/` statically (e.g. `python3 -m http.server` inside `game/`) and open `http://localhost:8000` in desktop Chrome.
 2. Click **LAUNCH SURVEY** (or press Enter).
 3. Thrust (**W**) and steer (**A/D**) toward planet **Aurelia** — or press **T** for autopilot.
+   On touch screens use the virtual joystick or the 4-way D-pad (switch with
+   **KONTROL: JOYSTICK / PANAH** in the start menu; the choice is remembered).
 4. Cross the gold approach ring: Aurelia is surveyed, **+12 ORE** harvested, mission complete.
 5. Press **R** to fly again.
 
@@ -31,7 +33,11 @@ game"](https://make.fun/c/best-space-exploration-game-20261204-1200) ($175 USDC,
   flight + 1 reachable planet + ore/fuel HUD + discovery log + mission-complete screen.
 - M2 — 6 planets, scanning, mining, fuel management, asteroid hazards.
 - M3 — menus, full HUD, screenshots, visual QA.
-- M4 — final art, juice, submit.
+- M4 — final art (procedural planet textures, atmosphere glow, gradient rings,
+  nebulae, defined ship), juice (thrust trail, mining sparks, asteroid
+  explosion, scan pulse, win burst, fades), joystick / D-pad control schemes,
+  cross-device standard (safe area, touch toggle, graphics Low/Medium, loading
+  bar, auto-pause + auto-save).
 
 ## Repo layout
 

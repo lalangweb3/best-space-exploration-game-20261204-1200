@@ -2,16 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>ASTRAL HARVEST — Survey 6 Planets on Limited Fuel</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #04060e;
-    font-family: "Segoe UI", system-ui, sans-serif; color: #dfe9ff; }
+    font-family: "Segoe UI", system-ui, sans-serif; color: #dfe9ff;
+    overscroll-behavior: none; } /* M4 cross-device: no pull-to-refresh / back-swipe */
   #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .hud { position: fixed; z-index: 5; user-select: none; pointer-events: none; }
   #topbar { top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
-    align-items: flex-start; padding: 14px 18px 0; }
+    align-items: flex-start;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) calc(18px + env(safe-area-inset-right, 0px)) 0 calc(18px + env(safe-area-inset-left, 0px)); }
   .stat { background: rgba(4, 12, 26, 0.72); border: 1px solid rgba(94, 234, 255, 0.35);
     border-radius: 10px; padding: 8px 16px; min-width: 132px; }
   .stat .label { font-size: 12px; letter-spacing: 3px; color: #8fb8d8; }
@@ -27,7 +29,7 @@
   #mission .value { font-size: 24px; font-weight: 800; color: #ffd97a; }
   #mission .sub { font-size: 13px; color: #b9cdea; }
   #missionCredits { color: #7dff9e; font-weight: 700; }
-  #mineWrap { left: 50%; bottom: 62px; transform: translateX(-50%); width: 320px;
+  #mineWrap { left: 50%; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 320px;
     background: rgba(4, 12, 26, 0.8); border: 1px solid rgba(255, 196, 77, 0.5);
     border-radius: 10px; padding: 8px 12px; }
   #mineLabel { font-size: 13px; letter-spacing: 2px; color: #ffd97a; margin-bottom: 6px; }
@@ -36,6 +38,9 @@
   #hitFlash { position: fixed; inset: 0; z-index: 8; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 40%, rgba(255, 60, 40, 0.45) 100%);
     opacity: 0; transition: opacity 0.25s; }
+  /* M4 fade overlay: black dip on menu/win/fail transitions */
+  #fadeOverlay { position: fixed; inset: 0; z-index: 9; pointer-events: none;
+    background: #000; opacity: 0; transition: opacity 0.32s; }
   /* ---- rotate prompt: portrait phones are asked to turn landscape ---- */
   #rotatePrompt { position: fixed; inset: 0; z-index: 11; display: none;
     align-items: center; justify-content: center; pointer-events: none; }
@@ -46,13 +51,13 @@
   @media (orientation: portrait) and (pointer: coarse) {
     #rotatePrompt { display: flex; }
   }
-  #log { left: 18px; bottom: 52px; width: 380px; background: rgba(4, 12, 26, 0.66);
+  #log { left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); width: 380px; background: rgba(4, 12, 26, 0.66);
     border: 1px solid rgba(94, 234, 255, 0.25); border-radius: 10px; padding: 10px 12px; }
   #logTitle { font-size: 12px; letter-spacing: 3px; color: #8fb8d8; margin-bottom: 6px; }
   #logList { list-style: none; margin: 0; padding: 0; font-family: Consolas, monospace; font-size: 14px; line-height: 1.55; }
   #logList li b { color: #5eeaff; font-weight: 600; }
   #logList li.gold b { color: #ffc44d; }
-  #controls { left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 14px; color: #b9cdea;
+  #controls { left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); font-size: 14px; color: #b9cdea;
     background: rgba(4, 12, 26, 0.66); border: 1px solid rgba(94, 234, 255, 0.25);
     border-radius: 999px; padding: 7px 16px; white-space: nowrap; }
   #controls b { color: #fff; }
@@ -76,19 +81,53 @@
   /* ---- touch controls: joystick left, action buttons right (coarse pointers) ---- */
   #touchUI { display: none; }
   body.touch #touchUI { display: block; }
-  body.touch #controls { display: none; }
-  #stick { position: fixed; left: 18px; bottom: 18px; z-index: 6; width: 128px; height: 128px;
+  body.touch #controls { display: none; } /* keyboard hints hidden on touch */
+  /* M4 cross-device: manual touch-control override from Settings. */
+  body.force-touch #touchUI { display: block; }
+  body.force-touch #controls { display: none; }
+  body.hide-touch #touchUI { display: none !important; }
+  #stick { position: fixed; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 6; width: 128px; height: 128px;
     border-radius: 50%; background: rgba(4, 12, 26, 0.55); border: 2px solid rgba(94, 234, 255, 0.4);
     touch-action: none; }
   #stickKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
     border-radius: 50%; background: rgba(94, 234, 255, 0.35); border: 2px solid rgba(94, 234, 255, 0.8); }
-  #touchBtns { position: fixed; right: 18px; bottom: 18px; z-index: 6; display: flex; gap: 12px; }
+  #touchBtns { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; gap: 12px; }
   .tbtn { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255, 196, 77, 0.7);
     background: rgba(4, 12, 26, 0.65); color: #ffd97a; font-size: 13px; font-weight: 800;
     letter-spacing: 1px; touch-action: none; }
   .tbtn:active { background: rgba(255, 196, 77, 0.45); }
   #autoBtn { border-color: rgba(94, 234, 255, 0.7); color: #5eeaff; }
   #autoBtn.on { background: rgba(94, 234, 255, 0.45); }
+  /* ---- M4 D-pad (alternative to the joystick): 4 hold-to-move arrows ---- */
+  #dpad { position: fixed; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: none;
+    grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px);
+    gap: 5px; touch-action: none; }
+  body.touch.dpad #dpad { display: grid; }
+  body.touch.dpad #stick { display: none; }
+  .dbtn { width: 48px; height: 48px; border-radius: 12px;
+    border: 2px solid rgba(94, 234, 255, 0.7); background: rgba(4, 12, 26, 0.65);
+    color: #5eeaff; font-size: 20px; font-weight: 800; touch-action: none;
+    display: flex; align-items: center; justify-content: center; padding: 0; }
+  .dbtn:active, .dbtn.held { background: rgba(94, 234, 255, 0.45); }
+  #padUp { grid-column: 2; grid-row: 1; }
+  #padLeft { grid-column: 1; grid-row: 2; }
+  #padRight { grid-column: 3; grid-row: 2; }
+  #padDown { grid-column: 2; grid-row: 3; }
+  /* D-pad is taller than the stick: lift the log so nothing overlaps it. */
+  body.touch.dpad #log { bottom: 182px; }
+  /* ---- control-scheme toggle on the start menu ---- */
+  #controlToggle, #touchToggle, #graphicsToggle, #fullscreenBtn { margin-top: 16px; font-size: 15px; font-weight: 700; color: #5eeaff;
+    background: transparent; border: 2px solid rgba(94, 234, 255, 0.6); border-radius: 999px;
+    padding: 9px 22px; cursor: pointer; pointer-events: auto; }
+  #controlToggle + #touchToggle, #touchToggle + #graphicsToggle, #graphicsToggle + #fullscreenBtn { margin-left: 10px; }
+  /* ---- M4 loading bar (shown until the first frame renders) ---- */
+  #loading { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: #04060e; transition: opacity 0.35s; }
+  #loading .title { font-size: 26px; font-weight: 800; letter-spacing: 8px; color: #fff; }
+  #loading .title .gold { color: #ffc44d; }
+  #loadingBarWrap { width: 240px; height: 8px; margin-top: 22px; background: #12233a; border-radius: 4px; overflow: hidden; }
+  #loadingBar { height: 100%; width: 12%; background: linear-gradient(90deg, #0ea5b7, #5eeaff); transition: width 0.3s; }
+  #loading .sub { margin-top: 14px; font-size: 13px; letter-spacing: 3px; color: #8fb8d8; }
   @media (max-width: 640px) {
     .stat { min-width: 96px; padding: 6px 10px; }
     .stat .value { font-size: 24px; }
@@ -108,7 +147,7 @@
   }
   /* ---- landscape phones (844x390): log floats above the joystick, overlays shrink ---- */
   @media (pointer: coarse) and (orientation: landscape) {
-    #log { left: 10px; right: auto; bottom: 158px; width: 300px; max-height: 86px; overflow: hidden; }
+    #log { left: 10px; right: auto; bottom: 158px; width: 300px; max-height: 110px; overflow: hidden; }
     #logList { font-size: 12px; line-height: 1.4; }
     #logList li:first-child { display: none; }
   }
@@ -124,6 +163,17 @@
 </head>
 <body>
 <canvas id="scene" aria-label="ASTRAL HARVEST: fly the survey ship to planet Aurelia"></canvas>
+
+<div id="loading"><div class="title">ASTRAL <span class="gold">HARVEST</span></div>
+  <div id="loadingBarWrap"><div id="loadingBar"></div></div>
+  <div class="sub">MEMUAT SEKTOR…</div></div>
+
+<div id="pauseOverlay" class="overlay hidden">
+  <h1>JEDA</h1>
+  <div class="tag">GAME DIJEDA OTOMATIS</div>
+  <div class="desc">Kamu pindah tab / aplikasi. Progres tersimpan otomatis — lanjutkan saat siap.</div>
+  <button class="cta" id="resumeBtn">LANJUTKAN</button>
+</div>
 
 <div id="topbar" class="hud">
   <div style="display:flex; gap:12px;">
@@ -141,6 +191,7 @@
   <div id="mineBarWrap"><div id="mineBar"></div></div>
 </div>
 <div id="hitFlash"></div>
+<div id="fadeOverlay"></div>
 <div id="rotatePrompt"><div class="card">
   <div class="big">&#10227; PUTAR HP</div>
   <div class="sub">ASTRAL HARVEST dimainkan landscape — putar perangkat ke horizontal untuk pengalaman terbaik.</div>
@@ -148,6 +199,12 @@
 
 <div id="touchUI">
   <div id="stick"><div id="stickKnob"></div></div>
+  <div id="dpad" aria-label="Directional pad">
+    <button class="dbtn" id="padUp" type="button" aria-label="Thrust forward">&#9650;</button>
+    <button class="dbtn" id="padLeft" type="button" aria-label="Steer left">&#9664;</button>
+    <button class="dbtn" id="padRight" type="button" aria-label="Steer right">&#9656;</button>
+    <button class="dbtn" id="padDown" type="button" aria-label="Brake">&#9660;</button>
+  </div>
   <div id="touchBtns">
     <button class="tbtn" id="scanBtn" type="button">SCAN</button>
     <button class="tbtn" id="mineBtn" type="button">MINE</button>
@@ -169,8 +226,15 @@
   <div class="desc">Pilot the survey ship across one star sector. Scan all six planets,
     mine their ore, ice and gold — and watch for drifting asteroids.
     Survey every planet and earn 100 credits before your fuel runs dry.</div>
+  <button class="cta hidden" id="continueBtn">LANJUTKAN MISI</button>
   <button class="cta" id="launchBtn">LAUNCH SURVEY — CLICK OR PRESS ENTER</button>
-  <div class="keys"><b>W/S</b> thrust &nbsp; <b>A/D</b> steer &nbsp; <b>E</b> scan &nbsp; <b>F</b> mine &nbsp; <b>T</b> autopilot &nbsp;·&nbsp; touch: joystick + SCAN / MINE / AUTO</div>
+  <div>
+    <button id="controlToggle" type="button">KONTROL: JOYSTICK</button>
+    <button id="touchToggle" type="button">KONTROL SENTUH: OTOMATIS</button>
+    <button id="graphicsToggle" type="button">GRAFIS: MEDIUM</button>
+    <button id="fullscreenBtn" type="button">LAYAR PENUH</button>
+  </div>
+  <div class="keys"><b>W/S</b> thrust &nbsp; <b>A/D</b> steer &nbsp; <b>E</b> scan &nbsp; <b>F</b> mine &nbsp; <b>T</b> autopilot &nbsp;·&nbsp; touch: joystick / D-pad + SCAN / MINE / AUTO</div>
 </div>
 
 <div id="endOverlay" class="overlay hidden">

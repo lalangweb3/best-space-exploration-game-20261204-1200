@@ -39,33 +39,130 @@ export const ANOMALIES = [
 
 export const MISSION = { planets: 6, creditTarget: 100 };
 
+// ---- M4 procedural textures (canvas-generated, zero network) ----
+function planetTexture(baseHex, capHex, rng) {
+  // 256x128 equirect surface: base colour + darker/lighter noise blotches
+  // + soft horizontal bands, so each planet reads as terrain, not flat paint.
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = baseHex;
+  g.fillRect(0, 0, 256, 128);
+  const base = new THREE.Color(baseHex);
+  for (let i = 0; i < 260; i++) {
+    const x = rng() * 256, y = rng() * 128, r = 3 + rng() * 16;
+    const cc = base.clone();
+    if (rng() < 0.5) cc.multiplyScalar(0.55 + rng() * 0.25); else cc.lerp(new THREE.Color(capHex), 0.25 + rng() * 0.4);
+    g.fillStyle = `rgba(${(cc.r * 255) | 0},${(cc.g * 255) | 0},${(cc.b * 255) | 0},${0.25 + rng() * 0.45})`;
+    g.beginPath(); g.ellipse(x, y, r, r * (0.4 + rng() * 0.6), rng() * Math.PI, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 7; i++) { // soft latitude bands
+    const y = rng() * 128, h = 4 + rng() * 10;
+    g.fillStyle = `rgba(255,255,255,${0.04 + rng() * 0.05})`;
+    g.fillRect(0, y, 256, h);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function ringTexture(rng) {
+  // Radial gold gradient on a square canvas: RingGeometry UVs are planar,
+  // so a radial gradient maps to a true radial fade on the ring.
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 52, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255,196,77,0)');
+  grad.addColorStop(0.35, 'rgba(255,196,77,0.95)');
+  grad.addColorStop(0.6, 'rgba(255,170,60,0.55)');
+  grad.addColorStop(0.85, 'rgba(255,220,140,0.7)');
+  grad.addColorStop(1, 'rgba(255,196,77,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function glowTexture() {
+  // Soft radial dot, reused for the sun glow sprite and engine glow.
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.5)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+export { glowTexture };
+
+function nebulaTexture(rng, hue) {
+  // One soft cloudy blob; 5 of them at different hues make the backdrop.
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = 50 + rng() * 156, y = 50 + rng() * 156, r = 18 + rng() * 46;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `hsla(${hue + (rng() - 0.5) * 36}, 70%, 55%, 0.10)`);
+    grad.addColorStop(1, 'hsla(0, 0%, 0%, 0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 export function buildWorld(scene, seed) {
   const rng = mulberry32(seed);
 
-  // Deep-space backdrop: 1,400 stars on a far shell, two tones (white / warm).
-  const starCount = 1400;
-  const pos = new Float32Array(starCount * 3);
-  const col = new Float32Array(starCount * 3);
-  const warm = new THREE.Color(0xffd9a0);
-  const cool = new THREE.Color(0xcfe6ff);
-  for (let i = 0; i < starCount; i++) {
-    const r = 420 + rng() * 260;
-    const theta = rng() * Math.PI * 2;
-    const phi = Math.acos(2 * rng() - 1);
-    pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    pos[i * 3 + 1] = Math.abs(r * Math.cos(phi)) * (rng() < 0.5 ? -1 : 1) * 0.6;
-    pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    const c = rng() < 0.25 ? warm : cool;
-    const b = 0.5 + rng() * 0.5;
-    col[i * 3] = c.r * b; col[i * 3 + 1] = c.g * b; col[i * 3 + 2] = c.b * b;
+  // M4 starfield: three layers so stars vary in size + hue (white / warm gold /
+  // cyan / faint pink) instead of one flat tone.
+  function starLayer(count, size, rMin, rMax) {
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const palette = [0xffffff, 0xffd9a0, 0xcfe6ff, 0x9ff3ff, 0xffc4dd].map((h) => new THREE.Color(h));
+    for (let i = 0; i < count; i++) {
+      const r = rMin + rng() * (rMax - rMin);
+      const theta = rng() * Math.PI * 2;
+      const phi = Math.acos(2 * rng() - 1);
+      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pos[i * 3 + 1] = Math.abs(r * Math.cos(phi)) * (rng() < 0.5 ? -1 : 1) * 0.6;
+      pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      const c = palette[(rng() * palette.length) | 0];
+      const b = 0.45 + rng() * 0.55;
+      col[i * 3] = c.r * b; col[i * 3 + 1] = c.g * b; col[i * 3 + 2] = c.b * b;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
+      size, vertexColors: true, sizeAttenuation: false, fog: false,
+    })));
   }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  starGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
-    size: 1.6, vertexColors: true, sizeAttenuation: false, fog: false,
-  }));
-  scene.add(stars);
+  starLayer(1200, 1.3, 420, 680); // faint far stars
+  starLayer(260, 2.3, 400, 620);  // mid stars
+  starLayer(70, 3.4, 380, 560);   // few bright stars
+
+  // M4 nebulae: 5 huge faint additive blobs far behind the play area.
+  const nebulae = [];
+  const nebulaHues = [210, 265, 190, 45, 300]; // blue, violet, teal, gold, magenta
+  const nebulaGeo = new THREE.PlaneGeometry(280, 280);
+  nebulaHues.forEach((hue, i) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: nebulaTexture(rng, hue), transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    const m = new THREE.Mesh(nebulaGeo, mat);
+    const a = (i / nebulaHues.length) * Math.PI * 2 + 0.5;
+    m.position.set(Math.cos(a) * 330, (rng() - 0.5) * 120, Math.sin(a) * 330 - 40);
+    m.lookAt(0, 0, 0);
+    scene.add(m);
+    nebulae.push(m);
+  });
 
   // Sun: bright core + light that warms the whole sector.
   const sun = new THREE.Mesh(
@@ -88,16 +185,29 @@ export function buildWorld(scene, seed) {
   dirLight.position.set(-60, 80, -40);
   scene.add(dirLight);
 
-  // Planets: coloured globe + polar cap + (some) gold ring + faint approach ring
+  // Planets: textured globe (procedural noise surface) + polar cap +
+  // additive atmosphere glow + (some) gradient gold ring + faint approach ring
   // that shows exactly how close the ship must fly to survey it.
   const planetGroups = PLANETS.map((p) => {
     const group = new THREE.Group();
     group.position.copy(p.position);
     const globe = new THREE.Mesh(
       new THREE.SphereGeometry(p.radius, 48, 48),
-      new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.85, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({
+        map: planetTexture(`#${p.color.toString(16).padStart(6, '0')}`, `#${p.capColor.toString(16).padStart(6, '0')}`, rng),
+        roughness: 0.85, metalness: 0.05,
+      }),
     );
     group.add(globe);
+    // M4 atmosphere: faint additive shell in the planet's cap colour.
+    const atmo = new THREE.Mesh(
+      new THREE.SphereGeometry(p.radius * 1.18, 32, 32),
+      new THREE.MeshBasicMaterial({
+        color: p.capColor, transparent: true, opacity: 0.10,
+        blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
+      }),
+    );
+    group.add(atmo);
     const cap = new THREE.Mesh(
       new THREE.SphereGeometry(p.radius * 0.995, 48, 24, 0, Math.PI * 2, 0, 0.55),
       new THREE.MeshStandardMaterial({ color: p.capColor, roughness: 0.9 }),
@@ -106,7 +216,10 @@ export function buildWorld(scene, seed) {
     if (p.ring) {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(p.radius * 1.25, p.radius * 1.55, 64),
-        new THREE.MeshBasicMaterial({ color: 0xffc44d, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({
+          map: ringTexture(rng), transparent: true, opacity: 0.85,
+          side: THREE.DoubleSide, depthWrite: false,
+        }),
       );
       ring.rotation.x = Math.PI / 2.4;
       group.add(ring);
@@ -195,7 +308,7 @@ export function buildWorld(scene, seed) {
   }
   scene.add(belt);
 
-  return { planets: planetGroups, anomalies: anomalyGroups, hazards, belt, sun };
+  return { planets: planetGroups, anomalies: anomalyGroups, hazards, belt, sun, nebulae };
 }
 
 // M3: restore every hazard asteroid to its spawn position/velocity.
