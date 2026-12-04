@@ -297,12 +297,33 @@ function nearestUnsurveyedPlanet() {
   return best;
 }
 
+// Balance fix (5 Des 2026, perintah Yoga): when fuel runs low, the autopilot
+// detours to Glacies (the fuel planet, +30 FUEL when mined) before resuming
+// the survey route — Glacies used to be visited last, so the autopilot ran
+// dry on unlucky runs. Only the target priority changes; thrust cost, drain,
+// yields, asteroid damage and the mission target (6/6 + 100 CR) are untouched.
+const FUEL_LOW = 40; // below this fuel, autopilot prioritizes Glacies
+let autopilotFuelDetour = false; // true while the autopilot is detouring to Glacies
+function autopilotTarget() {
+  const glacies = planetState.find((p) => p.kind === 'fuel');
+  if (input.autopilot && glacies && !glacies.mined && ship.state.fuel < FUEL_LOW) {
+    if (!autopilotFuelDetour) {
+      autopilotFuelDetour = true;
+      hud.log(`Fuel low (${Math.ceil(ship.state.fuel)}) — autopilot detouring to Glacies to refuel.`, 'gold');
+      hud.toast('LOW FUEL — REFUEL AT GLACIES');
+    }
+    return glacies;
+  }
+  autopilotFuelDetour = false;
+  return nearestUnsurveyedPlanet();
+}
+
 function toggleAutopilot() {
   if (state !== 'flying') return;
   input.autopilot = !input.autopilot;
   document.getElementById('autoBtn').classList.toggle('on', input.autopilot);
   if (input.autopilot) {
-    const t = nearestUnsurveyedPlanet();
+    const t = autopilotTarget();
     hud.toast(t ? `AUTOPILOT ON — steering to ${t.name}` : 'AUTOPILOT ON — all planets surveyed');
     hud.log(t ? `Autopilot engaged — steering to ${t.name}.` : 'Autopilot engaged — all planets surveyed.');
   } else {
@@ -671,7 +692,7 @@ function animate() {
   const nowMs = performance.now();
 
   if (state === 'flying' && !frozen && !paused) { // M4: auto-pause freezes sim
-    const target = nearestUnsurveyedPlanet();
+    const target = autopilotTarget();
     const targetPos = target ? target.position : null;
     const events = stepShip(ship, input, dt, targetPos);
     if (ship.state.thrusting) fx.thrust(ship.state.pos, ship.state.yaw, dt); // M4 trail
