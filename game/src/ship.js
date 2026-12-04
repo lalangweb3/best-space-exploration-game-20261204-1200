@@ -1,0 +1,126 @@
+// Ship: greybox survey vessel (cone nose, box hull, wing boxes, engine glow)
+// plus its flight model — thrust, steering, drag, fuel burn — in the XZ plane.
+import * as THREE from 'three';
+
+export const SHIP = {
+  start: new THREE.Vector3(0, 0, 0),
+  startYaw: -Math.PI / 4, // facing toward Aurelia at (55, -55)
+  maxSpeed: 15,
+  accel: 11,
+  turnRate: 1.9,
+  thrustFuelPerSec: 1.5,
+};
+
+export function buildShip(scene) {
+  const ship = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xb9c2cc, roughness: 0.55, metalness: 0.45 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a4552, roughness: 0.6, metalness: 0.5 });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: 0x19c2d8, roughness: 0.35, metalness: 0.3, emissive: 0x0a5a66, emissiveIntensity: 0.7,
+  });
+
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 3.4), hullMat);
+  ship.add(hull);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.7, 4), accentMat);
+  nose.rotation.x = Math.PI / 2;
+  nose.rotation.y = Math.PI / 4;
+  nose.position.z = -2.5;
+  ship.add(nose);
+  const wingL = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 1.1), darkMat);
+  wingL.position.set(-1.6, 0, 0.9);
+  ship.add(wingL);
+  const wingR = wingL.clone();
+  wingR.position.x = 1.6;
+  ship.add(wingR);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 1.0), darkMat);
+  fin.position.set(0, 0.7, 1.0);
+  ship.add(fin);
+  const engine = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.55, 0.7, 16),
+    new THREE.MeshStandardMaterial({ color: 0x222a33, roughness: 0.4, metalness: 0.7 }),
+  );
+  engine.rotation.x = Math.PI / 2;
+  engine.position.z = 1.9;
+  ship.add(engine);
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.34, 1.6, 12),
+    new THREE.MeshBasicMaterial({ color: 0x5eeaff, transparent: true, opacity: 0.9 }),
+  );
+  flame.rotation.x = -Math.PI / 2;
+  flame.position.z = 2.9;
+  flame.visible = false;
+  ship.add(flame);
+  const beacon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffc44d }),
+  );
+  beacon.position.set(0, 0.55, -0.4);
+  ship.add(beacon);
+
+  ship.position.copy(SHIP.start);
+  ship.rotation.y = SHIP.startYaw;
+  ship.scale.setScalar(1.6); // greybox ship must read clearly at chase-cam distance
+  scene.add(ship);
+
+  return {
+    group: ship,
+    flame,
+    state: {
+      pos: SHIP.start.clone(),
+      vel: new THREE.Vector3(),
+      yaw: SHIP.startYaw,
+      fuel: 100,
+      ore: 0,
+      surveyed: 0,
+      thrusting: false,
+    },
+  };
+}
+
+// Steer the ship one frame. Returns events for the HUD/log to consume.
+export function stepShip(ship, input, dt, planetPos) {
+  const s = ship.state;
+  const events = [];
+  const hasFuel = s.fuel > 0;
+
+  let steer = 0;
+  if (input.left) steer += 1;
+  if (input.right) steer -= 1;
+  let thrust = input.thrust && hasFuel;
+
+  if (input.autopilot && hasFuel) {
+    // Autopilot: turn toward the planet, thrust while roughly aligned.
+    const toPlanet = new THREE.Vector3().subVectors(planetPos, s.pos);
+    toPlanet.y = 0;
+    const targetYaw = Math.atan2(-toPlanet.x, -toPlanet.z);
+    let diff = targetYaw - s.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    steer = Math.abs(diff) > 0.05 ? Math.sign(diff) : 0;
+    thrust = Math.abs(diff) < 0.6;
+  }
+
+  s.yaw += steer * SHIP.turnRate * dt;
+  if (thrust) {
+    const fwd = new THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
+    s.vel.addScaledVector(fwd, SHIP.accel * dt);
+    s.fuel = Math.max(0, s.fuel - SHIP.thrustFuelPerSec * dt);
+    if (s.fuel <= 0) events.push('fuel-empty');
+  }
+  // Gentle drag so the ship settles instead of sliding forever.
+  s.vel.multiplyScalar(Math.max(0, 1 - 0.45 * dt));
+  if (s.vel.length() > SHIP.maxSpeed) s.vel.setLength(SHIP.maxSpeed);
+  s.pos.addScaledVector(s.vel, dt);
+
+  ship.flame.visible = thrust;
+  ship.flame.scale.setScalar(0.8 + 0.35 * Math.abs(Math.sin(performance.now() / 90)));
+  s.thrusting = thrust;
+  return events;
+}
+
+// Keep the visible mesh on the simulated state. Called every frame, also for
+// frozen/posed shots where stepShip does not run.
+export function syncShip(ship) {
+  ship.group.position.copy(ship.state.pos);
+  ship.group.rotation.y = ship.state.yaw;
+}
