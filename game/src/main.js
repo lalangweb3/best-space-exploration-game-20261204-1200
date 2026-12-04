@@ -297,17 +297,28 @@ function nearestUnsurveyedPlanet() {
   return best;
 }
 
-// Balance fix (5 Des 2026, perintah Yoga): when fuel runs low, the autopilot
-// detours to Glacies (the fuel planet, +30 FUEL when mined) before resuming
-// the survey route — Glacies used to be visited last, so the autopilot ran
-// dry on unlucky runs. Only the target priority changes; thrust cost, drain,
+// Balance fix #2 (5 Des 2026, perintah Yoga): the autopilot now visits
+// Glacies FIRST — the fuel planet tops the tanks up early, while the ship
+// is still near origin and fuel is high, instead of a late detour from the
+// far side of the sector (which cost ~13 fuel just to get there). The
+// fuel < 40 detour stays as a safety net in case Glacies is still unmined
+// late in the mission. Only the target priority changes; thrust cost, drain,
 // yields, asteroid damage and the mission target (6/6 + 100 CR) are untouched.
 const FUEL_LOW = 40; // below this fuel, autopilot prioritizes Glacies
 let autopilotFuelDetour = false; // true while the autopilot is detouring to Glacies
+let autopilotEarlyRefuel = false; // true while the autopilot heads to Glacies first
 function autopilotTarget() {
   const glacies = planetState.find((p) => p.kind === 'fuel');
-  if (input.autopilot && glacies && !glacies.mined && ship.state.fuel < FUEL_LOW) {
-    if (!autopilotFuelDetour) {
+  if (input.autopilot && glacies && !glacies.mined) {
+    if (ship.state.fuel >= FUEL_LOW) {
+      // Early refuel leg: Glacies first, tanks still high, ship near origin.
+      if (!autopilotEarlyRefuel) {
+        autopilotEarlyRefuel = true;
+        hud.log('Autopilot heading to Glacies first to refuel early.', 'gold');
+        hud.toast('REFUEL FIRST — GLACIES');
+      }
+    } else if (!autopilotFuelDetour) {
+      // Safety net: fuel already low — detour to Glacies.
       autopilotFuelDetour = true;
       hud.log(`Fuel low (${Math.ceil(ship.state.fuel)}) — autopilot detouring to Glacies to refuel.`, 'gold');
       hud.toast('LOW FUEL — REFUEL AT GLACIES');
@@ -315,6 +326,7 @@ function autopilotTarget() {
     return glacies;
   }
   autopilotFuelDetour = false;
+  autopilotEarlyRefuel = false;
   return nearestUnsurveyedPlanet();
 }
 
