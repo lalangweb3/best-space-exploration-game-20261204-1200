@@ -12,11 +12,32 @@ export function createHud() {
 
   return {
     setOre(n) { $('oreValue').textContent = String(n); },
+    setCredits(n) { $('creditValue').textContent = String(n); },
     setFuel(n) {
       $('fuelValue').textContent = String(Math.ceil(n));
       $('fuelBar').style.width = `${Math.max(0, Math.min(100, n))}%`;
+      $('fuelBar').style.background = n <= 20
+        ? 'linear-gradient(90deg, #b73a0e, #ff5a3c)'
+        : 'linear-gradient(90deg, #0ea5b7, #5eeaff)';
     },
     setSurveyed(n) { $('missionValue').textContent = `${n} / 6 PLANETS`; },
+    setMission(n, credits) {
+      $('missionValue').textContent = `${n} / 6 PLANETS`;
+      $('missionCredits').textContent = `${credits} / 100 CR`;
+    },
+    setMining(label, frac) {
+      const wrap = $('mineWrap');
+      if (frac == null) { wrap.classList.add('hidden'); return; }
+      wrap.classList.remove('hidden');
+      $('mineLabel').textContent = label;
+      $('mineBar').style.width = `${Math.round(frac * 100)}%`;
+    },
+    flash() {
+      const el = $('hitFlash');
+      el.style.opacity = '1';
+      window.clearTimeout(el._t);
+      el._t = window.setTimeout(() => { el.style.opacity = '0'; }, 220);
+    },
     log(text, kind = '') {
       const mins = Math.floor(performance.now() / 60000);
       const secs = Math.floor((performance.now() / 1000) % 60);
@@ -35,7 +56,8 @@ export function createHud() {
     },
     showStart() { $('startOverlay').classList.remove('hidden'); },
     hideStart() { $('startOverlay').classList.add('hidden'); },
-    showEnd(desc) {
+    showEnd(tag, desc) {
+      $('endTag').textContent = tag;
       $('endDesc').textContent = desc;
       $('endOverlay').classList.remove('hidden');
     },

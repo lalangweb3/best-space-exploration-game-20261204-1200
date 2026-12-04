@@ -17,6 +17,7 @@
   .stat .label { font-size: 12px; letter-spacing: 3px; color: #8fb8d8; }
   .stat .value { font-size: 34px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
   #oreStat .value { color: #ffc44d; }
+  #creditStat .value { color: #7dff9e; }
   #fuelStat .value { color: #5eeaff; }
   #fuelBarWrap { height: 7px; background: #12233a; border-radius: 4px; margin-top: 6px; overflow: hidden; }
   #fuelBar { height: 100%; width: 100%; background: linear-gradient(90deg, #0ea5b7, #5eeaff); }
@@ -25,6 +26,16 @@
   #mission .label { font-size: 12px; letter-spacing: 3px; color: #8fb8d8; }
   #mission .value { font-size: 24px; font-weight: 800; color: #ffd97a; }
   #mission .sub { font-size: 13px; color: #b9cdea; }
+  #missionCredits { color: #7dff9e; font-weight: 700; }
+  #mineWrap { left: 50%; bottom: 62px; transform: translateX(-50%); width: 320px;
+    background: rgba(4, 12, 26, 0.8); border: 1px solid rgba(255, 196, 77, 0.5);
+    border-radius: 10px; padding: 8px 12px; }
+  #mineLabel { font-size: 13px; letter-spacing: 2px; color: #ffd97a; margin-bottom: 6px; }
+  #mineBarWrap { height: 9px; background: #12233a; border-radius: 5px; overflow: hidden; }
+  #mineBar { height: 100%; width: 0%; background: linear-gradient(90deg, #d9a520, #ffc44d); }
+  #hitFlash { position: fixed; inset: 0; z-index: 8; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(255, 60, 40, 0.45) 100%);
+    opacity: 0; transition: opacity 0.25s; }
   #log { left: 18px; bottom: 52px; width: 380px; background: rgba(4, 12, 26, 0.66);
     border: 1px solid rgba(94, 234, 255, 0.25); border-radius: 10px; padding: 10px 12px; }
   #logTitle { font-size: 12px; letter-spacing: 3px; color: #8fb8d8; margin-bottom: 6px; }
@@ -52,6 +63,39 @@
   .overlay .keys b { color: #fff; }
   .hidden { display: none !important; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* ---- touch controls: joystick left, action buttons right (coarse pointers) ---- */
+  #touchUI { display: none; }
+  body.touch #touchUI { display: block; }
+  body.touch #controls { display: none; }
+  #stick { position: fixed; left: 18px; bottom: 18px; z-index: 6; width: 128px; height: 128px;
+    border-radius: 50%; background: rgba(4, 12, 26, 0.55); border: 2px solid rgba(94, 234, 255, 0.4);
+    touch-action: none; }
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    border-radius: 50%; background: rgba(94, 234, 255, 0.35); border: 2px solid rgba(94, 234, 255, 0.8); }
+  #touchBtns { position: fixed; right: 18px; bottom: 18px; z-index: 6; display: flex; gap: 12px; }
+  .tbtn { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255, 196, 77, 0.7);
+    background: rgba(4, 12, 26, 0.65); color: #ffd97a; font-size: 13px; font-weight: 800;
+    letter-spacing: 1px; touch-action: none; }
+  .tbtn:active { background: rgba(255, 196, 77, 0.45); }
+  #autoBtn { border-color: rgba(94, 234, 255, 0.7); color: #5eeaff; }
+  #autoBtn.on { background: rgba(94, 234, 255, 0.45); }
+  @media (max-width: 640px) {
+    .stat { min-width: 96px; padding: 6px 10px; }
+    .stat .value { font-size: 24px; }
+    #mission { padding: 6px 10px; }
+    #mission .value { font-size: 17px; }
+    #topbar { flex-wrap: wrap; }
+    #mission { flex: 1 1 100%; text-align: left; margin-top: 8px; }
+    #log { left: 10px; right: 10px; bottom: 168px; width: auto; max-height: 200px; overflow: hidden; }
+    #logList { font-size: 12px; line-height: 1.4; }
+    #logList li:first-child { display: none; } /* mobile: show newest 4 entries, no clipped line */
+    #mineWrap { width: 280px; bottom: 168px; }
+    #toast { font-size: 16px; top: 152px; }
+    .overlay h1 { font-size: 38px; letter-spacing: 6px; }
+    .overlay .tag { font-size: 15px; }
+    .overlay .desc { font-size: 15px; padding: 0 18px; }
+    #topbar { padding: 10px 10px 0; }
+  }
 </style>
 </head>
 <body>
@@ -60,11 +104,27 @@
 <div id="topbar" class="hud">
   <div style="display:flex; gap:12px;">
     <div class="stat" id="oreStat"><div class="label">ORE</div><div class="value" id="oreValue">0</div></div>
+    <div class="stat" id="creditStat"><div class="label">CREDITS</div><div class="value" id="creditValue">0</div></div>
     <div class="stat" id="fuelStat"><div class="label">FUEL</div><div class="value" id="fuelValue">100</div>
       <div id="fuelBarWrap"><div id="fuelBar"></div></div></div>
   </div>
   <div id="mission"><div class="label">MISSION</div><div class="value" id="missionValue">0 / 6 PLANETS</div>
-    <div class="sub">Survey 6 planets on limited fuel</div></div>
+    <div class="sub">Survey 6 planets · <span id="missionCredits">0 / 100 CR</span></div></div>
+</div>
+
+<div id="mineWrap" class="hud hidden">
+  <div id="mineLabel">MINING…</div>
+  <div id="mineBarWrap"><div id="mineBar"></div></div>
+</div>
+<div id="hitFlash"></div>
+
+<div id="touchUI">
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div id="touchBtns">
+    <button class="tbtn" id="scanBtn" type="button">SCAN</button>
+    <button class="tbtn" id="mineBtn" type="button">MINE</button>
+    <button class="tbtn" id="autoBtn" type="button">AUTO</button>
+  </div>
 </div>
 
 <div id="log" class="hud">
@@ -72,17 +132,17 @@
   <ul id="logList"></ul>
 </div>
 
-<div id="controls" class="hud"><b>W/S</b> thrust &nbsp;·&nbsp; <b>A/D</b> steer &nbsp;·&nbsp; <b>T</b> autopilot &nbsp;·&nbsp; drag mouse to look &nbsp;·&nbsp; <b>R</b> restart</div>
+<div id="controls" class="hud"><b>W/S</b> thrust &nbsp;·&nbsp; <b>A/D</b> steer &nbsp;·&nbsp; <b>E</b> scan &nbsp;·&nbsp; <b>F</b> mine &nbsp;·&nbsp; <b>T</b> autopilot &nbsp;·&nbsp; <b>R</b> restart</div>
 <div id="toast" class="hud"></div>
 
 <div id="startOverlay" class="overlay">
   <h1>ASTRAL <span class="gold">HARVEST</span></h1>
-  <div class="tag">SURVEY 6 PLANETS ON LIMITED FUEL</div>
-  <div class="desc">Pilot the survey ship across one star sector. Reach planet
-    <b style="color:#7fe7c8">Aurelia</b>, scan it and harvest its ore — before your fuel runs dry.
-    Six planets wait in this sector. This flight: reach Aurelia.</div>
+  <div class="tag">SURVEY 6 PLANETS · EARN 100 CREDITS · DON'T RUN DRY</div>
+  <div class="desc">Pilot the survey ship across one star sector. Scan all six planets,
+    mine their ore, ice and gold — and watch for drifting asteroids.
+    Survey every planet and earn 100 credits before your fuel runs dry.</div>
   <button class="cta" id="launchBtn">LAUNCH SURVEY — CLICK OR PRESS ENTER</button>
-  <div class="keys"><b>W/S</b> thrust &nbsp; <b>A/D</b> steer &nbsp; <b>T</b> autopilot to planet &nbsp; drag mouse to look around</div>
+  <div class="keys"><b>W/S</b> thrust &nbsp; <b>A/D</b> steer &nbsp; <b>E</b> scan &nbsp; <b>F</b> mine &nbsp; <b>T</b> autopilot &nbsp;·&nbsp; touch: joystick + SCAN / MINE / AUTO</div>
 </div>
 
 <div id="endOverlay" class="overlay hidden">
@@ -90,7 +150,7 @@
   <div class="tag" id="endTag">PLANET AURELIA SURVEYED</div>
   <div class="desc" id="endDesc">+12 ORE harvested. Survey log updated: 1 of 6 planets charted.</div>
   <button class="cta" id="againBtn">FLY AGAIN — PRESS R</button>
-  <div class="keys">M1 greybox: one planet, one harvest. Six planets, scanning &amp; mining arrive in M2.</div>
+  <div class="keys">M2: six planets, scanning, mining, fuel, asteroid hazards, touch controls.</div>
 </div>
 
 <div id="failOverlay" class="overlay hidden">

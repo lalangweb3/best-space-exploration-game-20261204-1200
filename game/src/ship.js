@@ -9,6 +9,7 @@ export const SHIP = {
   accel: 11,
   turnRate: 1.9,
   thrustFuelPerSec: 1.5,
+  idleFuelPerSec: 0.12, // life support sips fuel even while coasting
 };
 
 export function buildShip(scene) {
@@ -71,6 +72,7 @@ export function buildShip(scene) {
       yaw: SHIP.startYaw,
       fuel: 100,
       ore: 0,
+      credits: 0,
       surveyed: 0,
       thrusting: false,
     },
@@ -78,7 +80,8 @@ export function buildShip(scene) {
 }
 
 // Steer the ship one frame. Returns events for the HUD/log to consume.
-export function stepShip(ship, input, dt, planetPos) {
+// targetPos: where the autopilot steers (nearest unsurveyed planet, or null).
+export function stepShip(ship, input, dt, targetPos) {
   const s = ship.state;
   const events = [];
   const hasFuel = s.fuel > 0;
@@ -88,11 +91,11 @@ export function stepShip(ship, input, dt, planetPos) {
   if (input.right) steer -= 1;
   let thrust = input.thrust && hasFuel;
 
-  if (input.autopilot && hasFuel) {
-    // Autopilot: turn toward the planet, thrust while roughly aligned.
-    const toPlanet = new THREE.Vector3().subVectors(planetPos, s.pos);
-    toPlanet.y = 0;
-    const targetYaw = Math.atan2(-toPlanet.x, -toPlanet.z);
+  if (input.autopilot && hasFuel && targetPos) {
+    // Autopilot: turn toward the target, thrust while roughly aligned.
+    const toTarget = new THREE.Vector3().subVectors(targetPos, s.pos);
+    toTarget.y = 0;
+    const targetYaw = Math.atan2(-toTarget.x, -toTarget.z);
     let diff = targetYaw - s.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -105,6 +108,11 @@ export function stepShip(ship, input, dt, planetPos) {
     const fwd = new THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
     s.vel.addScaledVector(fwd, SHIP.accel * dt);
     s.fuel = Math.max(0, s.fuel - SHIP.thrustFuelPerSec * dt);
+    if (s.fuel <= 0) events.push('fuel-empty');
+  }
+  // Idle drain: life support sips fuel even while coasting.
+  if (hasFuel) {
+    s.fuel = Math.max(0, s.fuel - SHIP.idleFuelPerSec * dt);
     if (s.fuel <= 0) events.push('fuel-empty');
   }
   // Gentle drag so the ship settles instead of sliding forever.
