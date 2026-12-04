@@ -36,6 +36,16 @@
   #hitFlash { position: fixed; inset: 0; z-index: 8; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 40%, rgba(255, 60, 40, 0.45) 100%);
     opacity: 0; transition: opacity 0.25s; }
+  /* ---- rotate prompt: portrait phones are asked to turn landscape ---- */
+  #rotatePrompt { position: fixed; inset: 0; z-index: 11; display: none;
+    align-items: center; justify-content: center; pointer-events: none; }
+  #rotatePrompt .card { background: rgba(4, 12, 26, 0.88); border: 1px solid rgba(94, 234, 255, 0.5);
+    border-radius: 14px; padding: 18px 26px; text-align: center; max-width: 300px; }
+  #rotatePrompt .big { font-size: 26px; font-weight: 800; letter-spacing: 4px; color: #ffd97a; }
+  #rotatePrompt .sub { font-size: 14px; line-height: 1.5; color: #cfe2f5; margin-top: 6px; }
+  @media (orientation: portrait) and (pointer: coarse) {
+    #rotatePrompt { display: flex; }
+  }
   #log { left: 18px; bottom: 52px; width: 380px; background: rgba(4, 12, 26, 0.66);
     border: 1px solid rgba(94, 234, 255, 0.25); border-radius: 10px; padding: 10px 12px; }
   #logTitle { font-size: 12px; letter-spacing: 3px; color: #8fb8d8; margin-bottom: 6px; }
@@ -96,6 +106,20 @@
     .overlay .desc { font-size: 15px; padding: 0 18px; }
     #topbar { padding: 10px 10px 0; }
   }
+  /* ---- landscape phones (844x390): log floats above the joystick, overlays shrink ---- */
+  @media (pointer: coarse) and (orientation: landscape) {
+    #log { left: 10px; right: auto; bottom: 158px; width: 300px; max-height: 86px; overflow: hidden; }
+    #logList { font-size: 12px; line-height: 1.4; }
+    #logList li:first-child { display: none; }
+  }
+  @media (max-height: 500px) {
+    .overlay { overflow-y: auto; justify-content: flex-start; padding: 16px 0; }
+    .overlay h1 { font-size: 40px; letter-spacing: 6px; }
+    .overlay .tag { font-size: 15px; margin-top: 6px; }
+    .overlay .desc { font-size: 14px; margin-top: 10px; }
+    .overlay .cta { margin-top: 16px; padding: 11px 26px; font-size: 17px; }
+    .overlay .keys { margin-top: 12px; font-size: 13px; }
+  }
 </style>
 </head>
 <body>
@@ -117,6 +141,10 @@
   <div id="mineBarWrap"><div id="mineBar"></div></div>
 </div>
 <div id="hitFlash"></div>
+<div id="rotatePrompt"><div class="card">
+  <div class="big">&#10227; PUTAR HP</div>
+  <div class="sub">ASTRAL HARVEST dimainkan landscape — putar perangkat ke horizontal untuk pengalaman terbaik.</div>
+</div></div>
 
 <div id="touchUI">
   <div id="stick"><div id="stickKnob"></div></div>
@@ -150,7 +178,7 @@
   <div class="tag" id="endTag">PLANET AURELIA SURVEYED</div>
   <div class="desc" id="endDesc">+12 ORE harvested. Survey log updated: 1 of 6 planets charted.</div>
   <button class="cta" id="againBtn">FLY AGAIN — PRESS R</button>
-  <div class="keys">M2: six planets, scanning, mining, fuel, asteroid hazards, touch controls.</div>
+  <div class="keys">Survey complete — fly again to chart a fresh sector.</div>
 </div>
 
 <div id="failOverlay" class="overlay hidden">

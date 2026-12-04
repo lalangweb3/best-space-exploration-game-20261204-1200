@@ -47,6 +47,7 @@ export function createHud() {
       render();
     },
     logCount() { return entries.length; },
+    clearLog() { entries.length = 0; render(); },
     toast(text, ms = 2600) {
       const el = $('toast');
       el.textContent = text;

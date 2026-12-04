@@ -168,11 +168,14 @@ export function buildWorld(scene, seed) {
     rock.position.set(x, (rng() - 0.5) * 10, z);
     rock.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI);
     scene.add(rock);
+    const vel = new THREE.Vector3((rng() - 0.5) * 2.4, 0, (rng() - 0.5) * 2.4);
     hazards.push({
       mesh: rock,
       radius: s * 1.4,
-      vel: new THREE.Vector3((rng() - 0.5) * 2.4, 0, (rng() - 0.5) * 2.4),
+      vel,
       spin: new THREE.Vector3((rng() - 0.5) * 0.6, (rng() - 0.5) * 0.6, (rng() - 0.5) * 0.6),
+      // M3: snapshot the spawn state so a restart truly resets the field.
+      home: { pos: rock.position.clone(), vel: vel.clone(), rot: rock.rotation.clone() },
     });
   }
 
@@ -193,6 +196,15 @@ export function buildWorld(scene, seed) {
   scene.add(belt);
 
   return { planets: planetGroups, anomalies: anomalyGroups, hazards, belt, sun };
+}
+
+// M3: restore every hazard asteroid to its spawn position/velocity.
+export function resetHazards(world) {
+  for (const h of world.hazards) {
+    h.mesh.position.copy(h.home.pos);
+    h.vel.copy(h.home.vel);
+    h.mesh.rotation.copy(h.home.rot);
+  }
 }
 
 // Drift the hazard asteroids one frame; bounce off the sector bounds.

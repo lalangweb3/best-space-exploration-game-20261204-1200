@@ -1,6 +1,6 @@
 // ASTRAL HARVEST (M2 gameplay) — bootstrap, input, camera, game loop, shot states.
 import * as THREE from 'three';
-import { buildWorld, PLANETS, ANOMALIES, MISSION, stepHazards } from './world.js';
+import { buildWorld, PLANETS, ANOMALIES, MISSION, stepHazards, resetHazards } from './world.js';
 import { buildShip, stepShip, syncShip } from './ship.js';
 import { createHud } from './hud.js';
 import { pickSeed } from './random.js';
@@ -58,6 +58,8 @@ function resetFlight() {
   lastScanAt = 0;
   lastHitAt = {};
   camShake = 0;
+  resetHazards(world); // M3: asteroids back to spawn positions
+  hud.clearLog(); // M3: discovery log starts empty on every flight
   ship.state.pos.set(0, 0, 0);
   ship.state.vel.set(0, 0, 0);
   ship.state.yaw = -Math.PI / 4;
@@ -418,6 +420,7 @@ window.__astral = {
   get ship() { return ship.state; },
   get planets() { return planetState.map((p) => ({ name: p.name, surveyed: p.surveyed, scanned: p.scanned, mined: p.mined })); },
   get anomalies() { return anomalyState.map((a) => ({ name: a.name, scanned: a.scanned })); },
+  get hazards() { return world.hazards.map((h) => ({ x: h.mesh.position.x, y: h.mesh.position.y, z: h.mesh.position.z, radius: h.radius })); },
   get mining() { return mining ? { planet: mining.planet.name, t: mining.t } : null; },
   launch, scan: doScan, mine: startMining, toggleAutopilot,
 };
